@@ -102,8 +102,8 @@
         }
 
         /* Sabhi cards ka size same rahega (view + edit list), chahe link/text chhota ho ya bahut lamba */
-        .note-box { height: 8rem; }
-        @media (min-width: 768px) { .note-box { height: 8.75rem; } }
+        .note-box { height: 8.5rem; }
+        @media (min-width: 768px) { .note-box { height: 9.25rem; } }
 
         /* Edit mode: card that has a title gets an amber edge */
         .named-accent { border-left-width: 4px !important; border-left-color: #f59e0b !important; }
@@ -784,7 +784,8 @@ function dirCard(i) {
 }
 function badge(raw) {
     const p = parseLine(raw);
-    return `<span class="absolute bottom-1 right-3 text-[11px] text-gray-400 flex items-center gap-1 pointer-events-none">${p.pin ? '<i data-lucide="pin" class="w-3 h-3 text-amber-500"></i>' : ''}${p.ts ? ago(p.ts) : ''}</span>`;
+    if (!p.pin && !p.ts) return '';
+    return `<div class="px-3.5 md:px-4 pb-2 pt-0.5 text-[11px] leading-none text-gray-400 flex items-center justify-end gap-1 shrink-0 pointer-events-none select-none">${p.pin ? '<i data-lucide="pin" class="w-3 h-3 text-amber-500"></i>' : ''}${p.ts ? `<span>${ago(p.ts)}</span>` : ''}</div>`;
 }
 const pinBtn = i => `<button onclick="event.stopPropagation(); togglePin(${i})" class="p-1.5 md:p-2 ${parseLine(getLines()[i]).pin ? 'text-amber-500' : 'text-gray-400 hover:text-amber-500'} hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition" title="Pin / Unpin"><i data-lucide="pin" class="w-5 h-5"></i></button>`;
 const moveBtn = i => `<button onclick="event.stopPropagation(); moveNote(${i})" class="p-2 text-gray-400 hover:text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition" title="Move to folder"><i data-lucide="folder-input" class="w-5 h-5"></i></button>`;
@@ -945,6 +946,7 @@ document.addEventListener('keydown', e => {
                 if (isDir(rawLine)) { htmlContent += dirCard(index); return; }
                 const { name, content } = parseLine(rawLine);
                 if (searchTerms.length && !titleMatches(name)) return; // search: sirf title se
+                const metaBadge = badge(rawLine);
 
                 // ---------- CARD WITH TITLE: white card (plain card jaisa clear), upar title, neeche link/text ----------
                 if (name) {
@@ -953,8 +955,8 @@ document.addEventListener('keydown', e => {
                     const clickAttr = firstUrl ? `onclick="window.openSafeUrl(${index}, event)"` : '';
 
                     htmlContent += `
-                        <div ${clickAttr} class="named-card named-accent note-box group w-full shrink-0 border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-primary/50 rounded-xl text-gray-800 dark:text-gray-200 shadow-sm transition hover:shadow-md ${firstUrl ? 'cursor-pointer' : ''} flex flex-col overflow-hidden relative">${badge(rawLine)}
-                            <div class="flex items-center gap-2.5 px-3.5 md:px-4 ${hasBody ? 'pt-3 pb-2.5 shrink-0' : 'flex-1'}">
+                        <div ${clickAttr} class="named-card named-accent note-box group w-full shrink-0 border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-primary/50 rounded-xl text-gray-800 dark:text-gray-200 shadow-sm transition hover:shadow-md ${firstUrl ? 'cursor-pointer' : ''} flex flex-col overflow-hidden">
+                            <div class="flex items-center gap-2.5 px-3.5 md:px-4 ${hasBody ? 'pt-2.5 pb-2 shrink-0' : 'flex-1'}">
                                 <i data-lucide="tag" class="w-5 h-5 shrink-0 text-amber-500"></i>
                                 <span class="flex-1 min-w-0 font-bold text-gray-900 dark:text-white text-lg md:text-xl leading-snug truncate">${highlightTitle(name)}</span>
                                 ${hasBody ? `
@@ -967,10 +969,11 @@ document.addEventListener('keydown', e => {
                             </div>
                             ${hasBody ? `
                             <div class="mx-3.5 md:mx-4 border-t border-dashed border-gray-200 dark:border-gray-700 shrink-0"></div>
-                            <div class="flex-1 min-h-0 flex items-center gap-3 px-3.5 md:px-4 overflow-hidden">
+                            <div class="flex-1 min-h-0 flex items-center gap-3 px-3.5 md:px-4 py-1 overflow-hidden">
                                 <i data-lucide="${firstUrl ? 'link' : 'align-left'}" class="w-5 h-5 shrink-0 text-gray-400 group-hover:text-primary transition-colors"></i>
-                                <div class="min-w-0 flex-1 whitespace-pre-wrap break-words leading-relaxed text-base md:text-lg line-clamp-2">${safeBody}</div>
+                                <div class="w-full min-w-0 flex-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-snug text-base md:text-lg line-clamp-2">${safeBody}</div>
                             </div>` : ''}
+                            ${metaBadge}
                         </div>
                     `;
                     return;
@@ -984,19 +987,22 @@ document.addEventListener('keydown', e => {
                 
                 // UI FIX: Added shrink-0 to prevent box from getting smaller when list overflows
                 htmlContent += `
-                    <div ${clickAttr} class="note-box group w-full shrink-0 border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-primary/50 p-3.5 md:p-4 rounded-xl text-gray-800 dark:text-gray-200 flex items-center gap-3 md:gap-4 shadow-sm transition hover:shadow-md cursor-pointer overflow-hidden relative">${badge(rawLine)}
-                        <div class="text-gray-400 group-hover:text-primary transition-colors shrink-0 flex items-center justify-center">
-                            <i data-lucide="${iconName}" class="w-5 h-5 md:w-6 md:h-6"></i>
+                    <div ${clickAttr} class="note-box group w-full shrink-0 border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-primary/50 rounded-xl text-gray-800 dark:text-gray-200 flex flex-col shadow-sm transition hover:shadow-md cursor-pointer overflow-hidden">
+                        <div class="flex-1 min-h-0 flex items-center gap-3 md:gap-4 px-3.5 md:px-4 ${metaBadge ? 'pt-3 pb-1' : 'py-3.5 md:py-4'} overflow-hidden">
+                            <div class="text-gray-400 group-hover:text-primary transition-colors shrink-0 flex items-center justify-center">
+                                <i data-lucide="${iconName}" class="w-5 h-5 md:w-6 md:h-6"></i>
+                            </div>
+                            <div class="flex-1 min-w-0 flex items-center overflow-hidden">
+                                <div class="w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-snug text-base md:text-lg line-clamp-3">${safeLine}</div>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                                ${firstUrl ? `<div class="text-primary p-2"><i data-lucide="external-link" class="w-5 h-5"></i></div>` : ''}
+                                ${pinBtn(index)}<button onclick="event.stopPropagation(); window.copySingleNote(${index})" class="p-2 text-gray-400 hover:text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition" title="Copy">
+                                    <i data-lucide="copy" class="w-5 h-5"></i>
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex-1 min-w-0 flex items-center">
-                            <div class="whitespace-pre-wrap break-words leading-relaxed text-base md:text-lg line-clamp-3">${safeLine}</div>
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
-                            ${firstUrl ? `<div class="text-primary p-2"><i data-lucide="external-link" class="w-5 h-5"></i></div>` : ''}
-                            ${pinBtn(index)}<button onclick="event.stopPropagation(); window.copySingleNote(${index})" class="p-2 text-gray-400 hover:text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition" title="Copy">
-                                <i data-lucide="copy" class="w-5 h-5"></i>
-                            </button>
-                        </div>
+                        ${metaBadge}
                     </div>
                 `;
             });
