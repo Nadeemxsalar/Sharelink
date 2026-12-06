@@ -236,6 +236,9 @@
         </div>
     </main>
 
+    <!-- Mobile 3-dot Floating Action Menu -->
+    <div id="cardMenu" class="hidden fixed w-48 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-xl p-1.5 z-[65] md:hidden"></div>
+
     <div id="addNoteModal" class="hidden-mode pop-animation fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex justify-center items-center p-4">
         <div class="bg-white dark:bg-gray-900 p-6 md:p-8 rounded-3xl shadow-2xl flex flex-col items-center max-w-lg w-full relative max-h-[92dvh] overflow-y-auto">
             <div class="flex justify-between items-center gap-3 w-full mb-4">
@@ -535,6 +538,7 @@
         });
 
         toggleBtn.addEventListener('click', () => {
+            closeCardMenu();
             isEditMode = !isEditMode;
             activeEditIndex = null;
             if (isEditMode) {
@@ -597,6 +601,79 @@
         };
 
         const axionBtn = i => `<button onclick="event.stopPropagation(); playInAxion(${i}, event)" class="p-1.5 md:p-2 text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition" title="Play in Axion"><i data-lucide="circle-play" class="w-5 h-5"></i></button>`;
+
+        // ================= MOBILE 3-DOT MENU =================
+        const cardMenu = document.getElementById('cardMenu');
+        let cardMenuKey = '';
+
+        function closeCardMenu() {
+            cardMenu.classList.add('hidden');
+            cardMenuKey = '';
+        }
+
+        function showFloatingMenu(btn, key, items) {
+            $('filterMenu').classList.add('hidden');
+            if (!cardMenu.classList.contains('hidden') && cardMenuKey === key) {
+                closeCardMenu();
+                return;
+            }
+            cardMenuKey = key;
+            cardMenu.innerHTML = items.map(([icon, label, action, cls = 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800']) =>
+                `<button type="button" onclick="event.stopPropagation(); closeCardMenu(); ${action}" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-left transition ${cls}"><i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${label}</span></button>`
+            ).join('');
+            cardMenu.classList.remove('hidden');
+            lucide.createIcons();
+
+            const rect = btn.getBoundingClientRect();
+            const menuH = cardMenu.offsetHeight;
+            const right = Math.max(12, window.innerWidth - rect.right);
+            const top = (rect.bottom + menuH + 12 > window.innerHeight)
+                ? Math.max(12, rect.top - menuH - 6)
+                : rect.bottom + 6;
+            cardMenu.style.right = right + 'px';
+            cardMenu.style.top = top + 'px';
+        }
+
+        window.closeCardMenu = closeCardMenu;
+
+        window.openCardMenu = function(event, index, mode) {
+            event.stopPropagation();
+            const lines = getLines();
+            if (!lines[index]) return;
+            const { content, pin } = parseLine(lines[index]);
+            const hasUrl = !!content.match(URL_REGEX);
+            const items = [];
+
+            if (mode === 'view') {
+                if (hasUrl) {
+                    items.push(['external-link', 'Open Link', `window.openSafeUrl(${index})`, 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800']);
+                    items.push(['circle-play', 'Play in Axion', `playInAxion(${index})`, 'text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30']);
+                }
+                items.push(['pin', pin ? 'Unpin' : 'Pin to top', `togglePin(${index})`, pin ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800']);
+                items.push(['copy', 'Copy', `window.copySingleNote(${index})`]);
+            } else {
+                items.push(['pencil', 'Edit', `openInlineEdit(${index})`, 'text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30']);
+                items.push(['pin', pin ? 'Unpin' : 'Pin to top', `togglePin(${index})`, pin ? 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800']);
+                items.push(['folder-input', 'Move to folder', `moveNote(${index})`]);
+                items.push(['trash-2', 'Delete', `window.deleteLine(${index})`, 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30']);
+            }
+            showFloatingMenu(event.currentTarget, `${mode}-${index}`, items);
+        };
+
+        window.openDirMenu = function(event, id) {
+            event.stopPropagation();
+            showFloatingMenu(event.currentTarget, `dir-${id}`, [
+                ['pencil', 'Rename', `renameDir('${id}')`, 'text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30'],
+                ['trash-2', 'Delete folder', `deleteDir('${id}')`, 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30']
+            ]);
+        };
+
+        const mobileMoreBtn = (handler) => `<button type="button" onclick="${handler}" class="md:hidden shrink-0 p-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition" title="More options" aria-label="More options"><i data-lucide="more-vertical" class="w-5 h-5"></i></button>`;
+
+        cardMenu.addEventListener('click', e => e.stopPropagation());
+        notesContainer.addEventListener('scroll', closeCardMenu, { passive: true });
+        editNotesContainer.addEventListener('scroll', closeCardMenu, { passive: true });
+        window.addEventListener('resize', closeCardMenu);
 
         // ================= SEARCH BY TITLE =================
         const searchBtn = document.getElementById('searchBtn');
@@ -737,7 +814,7 @@ function dirCard(i) {
     const d = parseDir(getLines()[i]), n = countIn(d.id);
     const b = (fn, ic, t, c) => `<button onclick="event.stopPropagation(); ${fn}('${d.id}')" class="p-2 ${c} rounded-lg transition" title="${t}"><i data-lucide="${ic}" class="w-5 h-5"></i></button>`;
     const tail = rendering === 'edit'
-        ? b('renameDir', 'pencil', 'Rename', 'text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30') + b('deleteDir', 'trash-2', 'Delete folder', 'text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30')
+        ? `<div class="hidden md:flex items-center gap-1 shrink-0">${b('renameDir', 'pencil', 'Rename', 'text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30')}${b('deleteDir', 'trash-2', 'Delete folder', 'text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30')}</div>${mobileMoreBtn(`openDirMenu(event, '${d.id}')`)}`
         : '<i data-lucide="chevron-right" class="w-6 h-6 text-gray-400 group-hover:text-primary shrink-0"></i>';
     return `<div onclick="openDir('${d.id}')" class="named-accent group w-full shrink-0 h-24 border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-primary/50 px-4 rounded-xl text-gray-800 dark:text-gray-200 flex items-center gap-4 shadow-sm hover:shadow-md transition cursor-pointer">
         <i data-lucide="folder" class="w-9 h-9 shrink-0 text-amber-500"></i>
@@ -837,9 +914,9 @@ $('importInput').onchange = async e => {
     e.target.value = '';
 };
 drawNav();
-$('filterBtn').onclick = e => { e.stopPropagation(); $('filterMenu').classList.toggle('hidden'); };
-document.addEventListener('click', () => $('filterMenu').classList.add('hidden'));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('filterMenu').classList.add('hidden'); });
+$('filterBtn').onclick = e => { e.stopPropagation(); closeCardMenu(); $('filterMenu').classList.toggle('hidden'); };
+document.addEventListener('click', () => { $('filterMenu').classList.add('hidden'); closeCardMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('filterMenu').classList.add('hidden'); closeCardMenu(); } });
 const _setFilt = window.setFilt;
 window.setFilt = k => { _setFilt(k); $('filterMenu').classList.add('hidden'); };
 const syncEdit = () => {}; /* V5-EDIT-NEWFOLDER */
@@ -882,6 +959,7 @@ document.addEventListener('keydown', e => {
 
 // ================= VIEW MODE RENDER =================
         function renderViewModeText(text) {
+            closeCardMenu();
             rendering = 'view';
             if (curFolder && !pathOf(curFolder).length) curFolder = '';
             drawNav();
@@ -917,12 +995,13 @@ document.addEventListener('keydown', e => {
                                 <i data-lucide="tag" class="w-5 h-5 shrink-0 text-amber-500"></i>
                                 <span class="flex-1 min-w-0 font-bold text-gray-900 dark:text-white text-lg md:text-xl leading-snug truncate">${highlightTitle(name)}</span>
                                 ${hasBody ? `
-                                <div class="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div class="hidden md:flex items-center gap-1 shrink-0 md:opacity-0 group-hover:opacity-100 transition-opacity">
                                     ${firstUrl ? `<div class="text-primary p-1.5"><i data-lucide="external-link" class="w-5 h-5"></i></div>` : ''}
                                     ${firstUrl ? axionBtn(index) : ''}${pinBtn(index)}<button onclick="event.stopPropagation(); window.copySingleNote(${index})" class="p-1.5 text-gray-400 hover:text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition" title="Copy">
                                         <i data-lucide="copy" class="w-5 h-5"></i>
                                     </button>
-                                </div>` : ''}
+                                </div>
+                                ${mobileMoreBtn(`openCardMenu(event, ${index}, 'view')`)}` : ''}
                             </div>
                             ${hasBody ? `
                             <div class="mx-3.5 md:mx-4 border-t border-dashed border-gray-200 dark:border-gray-700 shrink-0"></div>
@@ -950,12 +1029,13 @@ document.addEventListener('keydown', e => {
                             <div class="flex-1 min-w-0 flex items-center overflow-hidden">
                                 <div class="w-full min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-snug text-base md:text-lg line-clamp-3">${safeLine}</div>
                             </div>
-                            <div class="flex items-center gap-1 shrink-0 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div class="hidden md:flex items-center gap-1 shrink-0 md:opacity-0 group-hover:opacity-100 transition-opacity">
                                 ${firstUrl ? `<div class="text-primary p-2"><i data-lucide="external-link" class="w-5 h-5"></i></div>` : ''}
                                 ${firstUrl ? axionBtn(index) : ''}${pinBtn(index)}<button onclick="event.stopPropagation(); window.copySingleNote(${index})" class="p-2 text-gray-400 hover:text-primary hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition" title="Copy">
                                     <i data-lucide="copy" class="w-5 h-5"></i>
                                 </button>
                             </div>
+                            ${mobileMoreBtn(`openCardMenu(event, ${index}, 'view')`)}
                         </div>
                         ${metaBadge}
                     </div>
@@ -970,6 +1050,7 @@ document.addEventListener('keydown', e => {
 
         // ================= EDIT MODE RENDER =================
         window.renderEditModeText = function() {
+            closeCardMenu();
             rendering = 'edit';
             if (activeEditIndex !== null) return;
 
@@ -999,7 +1080,7 @@ document.addEventListener('keydown', e => {
                             </div>` : ''}
                             <div class="whitespace-pre-wrap break-words leading-relaxed ${hasName ? 'text-sm md:text-base text-gray-500 dark:text-gray-400 line-clamp-2' : 'text-base md:text-lg line-clamp-3'}">${safeLine}</div>
                         </div>
-                        <div class="flex items-center gap-1 shrink-0 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div class="hidden md:flex items-center gap-1 shrink-0 md:opacity-0 group-hover:opacity-100 transition-opacity">
                             ${pinBtn(index)}${moveBtn(index)}<button onclick="event.stopPropagation(); window.deleteLine(${index})" class="p-2 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition" title="Delete Note">
                                 <i data-lucide="trash-2" class="w-5 h-5"></i>
                             </button>
@@ -1007,6 +1088,7 @@ document.addEventListener('keydown', e => {
                                 <i data-lucide="pencil" class="w-5 h-5"></i>
                             </button>
                         </div>
+                        ${mobileMoreBtn(`openCardMenu(event, ${index}, 'edit')`)}
                     </div>
                 `;
             });
@@ -1017,6 +1099,7 @@ document.addEventListener('keydown', e => {
 
         // ================= INLINE EDIT =================
         window.openInlineEdit = function(index) {
+            closeCardMenu();
             activeEditIndex = index;
             const lines = getLines();
             const card = document.getElementById(`edit-card-${index}`);
